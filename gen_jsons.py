@@ -10,6 +10,7 @@ import argparse
 import copy
 import json 
 import os
+import math
 
 import numpy as np
 import datetime
@@ -127,6 +128,9 @@ def sample_linestring_points(line: LineString, percent: float, seed: int | None 
     return MultiPoint(points)
 
 
+def distance(pt1, pt2):
+    return math.sqrt((pt1[0] - pt2[0])**2 + (pt1[1] - pt2[1])**2)
+
 def multipoint_to_single_multilinestring(multipoint):
     coords = [(pt.x, pt.y) for pt in multipoint.geoms]
 
@@ -137,12 +141,18 @@ def multipoint_to_single_multilinestring(multipoint):
     group_size = 3
     for i in range(0, len(coords), group_size):
         chunk = coords[i:i + group_size]
+        max_dist = -1
+        for j in range(len(chunk) -1):
+            max_dist = max(max_dist, distance(chunk[j], chunk[j+1])) 
+
+        if max_dist > 0.009000090001: #1km or ~3 VIIRS pixels
+            continue
 
         if len(chunk) < 2:
             continue
 
-        if len(chunk) > 2:
-            chunk = chunk + [chunk[0]]
+        #if len(chunk) > 2:
+        #    chunk = chunk + [chunk[0]]
 
         lines.append(LineString(chunk))
 
