@@ -237,6 +237,18 @@ def render_timeseries(ax, hourly: pd.DataFrame, obs_tab: pd.DataFrame, sources, 
 # Animation
 # --------------------------------------------------------------------------
 
+def write_gif(paths, gif_path, fps: float, end_pause_s: float = 0.0):
+    """GIF with an explicit per-frame delay of 1/fps seconds (GIF delays are stored in milliseconds)."""
+    from PIL import Image
+
+    ims = [Image.open(p).convert("RGB") for p in paths]
+    w, h = min(im.width for im in ims), min(im.height for im in ims)
+    ims = [im.resize((w, h)) for im in ims]
+    dur = [int(round(1000.0 / fps))] * len(ims)
+    dur[-1] += int(round(1000.0 * end_pause_s))
+    ims[0].save(gif_path, save_all=True, append_images=ims[1:], duration=dur, loop=0, optimize=False)
+
+
 def make_animation(out_dir: Path, grid, sim: SimOnGrid, sources, rgb_frames, hourly, obs_tab, cfg) -> dict:
     acfg = cfg["animation"]
     frames_dir = out_dir / "frames"
@@ -290,21 +302,14 @@ def make_animation(out_dir: Path, grid, sim: SimOnGrid, sources, rgb_frames, hou
     out = {"frames": [str(p) for p in paths]}
     if not paths:
         return out
-    fps = float(acfg.get("fps", 2))
+    fps = float(acfg.get("fps", 1))
     stem = out_dir / f"{cfg['case_name']}_animation"
     if "gif" in acfg.get("formats", []):
-        import imageio.v2 as imageio
-        from PIL import Image
-
-        ims = [Image.open(p).convert("RGB") for p in paths]
-        w = min(im.width for im in ims)
-        h = min(im.height for im in ims)
-        ims = [np.array(im.resize((w, h))) for im in ims]
-        imageio.mimsave(f"{stem}.gif", ims, duration=1.0 / fps, loop=0)
+        write_gif(paths, f"{stem}.gif", fps, float(acfg.get("end_pause_s", 1.5)))
         out["gif"] = f"{stem}.gif"
     if "mp4" in acfg.get("formats", []) and shutil.which("ffmpeg"):
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(frames_dir / "frame_%03d.png"),
-               "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p", "-c:v", "libx264", f"{stem}.mp4"]
+               "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-r", "24", "-pix_fmt", "yuv420p", "-c:v", "libx264", f"{stem}.mp4"]
         try:
             subprocess.run(cmd, check=True)
             out["mp4"] = f"{stem}.mp4"

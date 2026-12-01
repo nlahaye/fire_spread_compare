@@ -3,7 +3,7 @@ case_name: glass
 output_dir: /home/nlahaye/fire_spread_compare/case_reports
 
 simulation:
-  model_dir: glass/pyretechnics-deck
+  model_dir: fires/glass/pyretechnics-deck
   submit_json: configs/spread_submit/glass_fire_submit.json   # start time, centre, span
   hour_index_origin: 1            # <field>_<pct>_001.tif == start + 0 h
   percentiles: [10, 20, 30, 40, 50, 60, 70, 80, 90, 99]
@@ -16,22 +16,23 @@ grid:
   resolution_m: 120
 
 observations:
-  - name: FEDS
-    type: feds_parquet
-    path: /home/nlahaye/Fire_Fronts/feds_western_us_2020_af_postprocessed.parquet
-    fire_id: 69497
-    id_column: mergeid
-    front_crs: EPSG:9311            # same convention as compare_flines.py
-    time_mode: utc                  # repo convention: FEDS t used directly as the sim epoch
-    required: true
+  #- name: FEDS
+  #  type: feds_parquet
+  #  path: /home/nlahaye/Fire_Fronts/feds_western_us_2020_af_postprocessed.parquet
+  #  fire_id: 69497
+  #  id_column: mergeid
+  #  front_crs: EPSG:9311            # same convention as compare_flines.py
+  #  time_mode: utc                  # repo convention: FEDS t used directly as the sim epoch
+  #  required: true
   - name: FEDS                      # alternative: public VEDA features API (no local parquet needed)
     type: feds_veda
-    enabled: false
+    enabled: True
     archive: archive
   - name: SAFD                      # VIIRS fire-front classification (.hdr + BIL), one file per overpass
     type: safd
-    path: /home/nlahaye/SAFD/SAFD_202009*.hdr
-    time_regex: 'SAFD_(\d{8}_\d{6})'
+    path: /media/nlahaye/NL_Data_26/SAFD/SAFD_????????_??????.hdr
+    file_regex: '^SAFD_\d{8}_\d{6}\.hdr$'
+    time_regex: SAFD_(\d{8}_\d{6})
     time_format: '%Y%m%d_%H%M%S'
     time_mode: utc
     perimeter_classes: [7, 8, 9]    # active + previous fire (+ under cloud) = burned to date
@@ -75,29 +76,33 @@ reference_rgb:
 
 animation:
   frame_step_hours: 1
-  fps: 2
+  fps: 1                # frames per second; e.g. 0.5 = 2 s per frame
+  end_pause_s: 1.5      # extra hold on the last GIF frame
 
 # Other spread models for the intercomparison (Pyretechnics = the simulation block above).
 # Set enabled: true and point at the outputs; disabled or missing models are skipped with a warning.
 models:
 - name: ELMFIRE
   type: deck                       # EIS-style deck: <field>/<field>_<pct>_<tag>.tif + time-of-arrival_<pct>.tif
-  enabled: false
-  model_dir: glass/elmfire-deck
+  enabled: true
+  model_dir: fires/glass/elmfire-deck
   submit_json: configs/spread_submit/glass_fire_submit.json
   hour_index_origin: 1
   toa_units: seconds               # ELMFIRE native TOA; use hours if the EIS export is already converted
   field_map: {}                    # e.g. {flin: fireline-intensity, vs: spread-rate}
 - name: CAWFE
-  type: points_csv                 # same CSV used by compare_flines.py (cawfe_csv)
-  enabled: false
-  path: glass/cawfe/glass_cawfe.csv
+  type: points_csv                 # CAWFE flux CSVs (LON/LAT points), one file per valid time
+  enabled: true
+  path: /home/nlahaye/cawfe_data/flux_glass_*pdt.csv   # every flux_glass_*pdt.csv is read
   lon_column: LON
   lat_column: LAT
-  # time_column: HOUR              # optional; otherwise valid_time_utc or valid_hours
-  # time_units: hours_since_start  # datetime | hours_since_start | minutes_since_start | seconds_since_start
-  valid_hours: 12                  # single-time CSV: hours after the Pyretechnics start
-  cumulative: true
+  # groups are joined, so this covers flux_glass_20200927_1200pdt.csv, flux_glass_20200928_0000pdt.csv
+  # and flux_glass_2020_09281200pdt.csv (underscore in a different place)
+  time_regex: 'flux_glass_(\d{4})_?(\d{4})_?(\d{4})pdt'
+  time_format: '%Y%m%d%H%M'
+  time_zone: America/Los_Angeles   # file names are PDT; converted to UTC
+  cumulative: true                 # burned area at each time = union of this and all earlier files
+  match_tolerance_hours: 3         # CAWFE times fall between FEDS/SAFD snapshots
 intercomparison:
   enabled: true
   time_tolerance_hours: 0.5

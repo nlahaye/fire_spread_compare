@@ -107,7 +107,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "animation": {
         "enabled": True,
         "frame_step_hours": 1,
-        "fps": 2,
+        "fps": 1,                       # frames per second (fractional OK, e.g. 0.5 = 2 s per frame)
+        "end_pause_s": 1.5,             # extra hold on the last GIF frame before it loops
         "formats": ["gif", "mp4"],
         "dpi": 110,
         "obs_max_age_hours": 12.0,
@@ -996,6 +997,14 @@ def load_safd(ocfg: dict, dst_crs, ref_lon, crop_lonlat, window) -> list[ObsSnap
     pattern = ocfg["path"]
     files = sorted(glob.glob(pattern)) if any(c in pattern for c in "*?[") else [pattern]
     hdrs = sorted({str(Path(f).with_suffix(".hdr")) for f in files if Path(f).with_suffix(".hdr").exists()})
+    # Keep only the class-map files (SAFD_YYYYMMDD_HHMMSS.hdr); companion products such as
+    # *_date_obs.hdr or *_frp_sum.hdr share the time stamp but are not class maps.
+    name_rx = ocfg.get("file_regex", r"^SAFD_\d{8}_\d{6}\.hdr$")
+    if name_rx:
+        keep = [h for h in hdrs if re.fullmatch(name_rx, Path(h).name)]
+        if len(keep) < len(hdrs):
+            LOG.info("%s: %d of %d header(s) kept by file_regex %s", ocfg["name"], len(keep), len(hdrs), name_rx)
+        hdrs = keep
     regex = ocfg.get("time_regex", r"SAFD_(\d{8}_\d{6})")
     fmt = ocfg.get("time_format", "%Y%m%d_%H%M%S")
     pad = pd.Timedelta(hours=float(ocfg.get("time_pad_hours", 36)))

@@ -43,6 +43,7 @@ observations:
   type: safd
   path: demo/creek/safd/SAFD_*.hdr
   time_regex: SAFD_(\d{8}_\d{6})
+  file_regex: '^SAFD_\d{8}_\d{6}\.hdr$'   # class maps only; skips *_date_obs.hdr, *_frp_sum.hdr
   time_format: '%Y%m%d_%H%M%S'
   time_mode: utc
   perimeter_classes:
@@ -84,7 +85,8 @@ reference_rgb:
   cache_dir: demo_out/_cache
 animation:
   frame_step_hours: 1
-  fps: 2
+  fps: 1                # frames per second; e.g. 0.5 = 2 s per frame
+  end_pause_s: 1.5      # extra hold on the last GIF frame
 # Extra models for the intercomparison (SYNTHETIC inputs from tools/make_synthetic_case.py
 #   --elmfire-out demo/creek/elmfire-deck --cawfe-out demo/creek/cawfe/creek_cawfe_points.csv)
 models:

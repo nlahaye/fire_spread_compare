@@ -180,6 +180,7 @@ def run_case(conf_path: str, overrides: dict | None = None) -> Path:
         for sp in specs:
             if sp["type"] == "deck":
                 mt += [sp["deck"].start_time + pd.Timedelta(hours=h) for h in sp["deck"].hours_axis()]
+            mt += list(sp.get("times") or [])
         obs_window = (min(mt), max(mt))
     sources = load_observations(cfg, cfg["grid"]["crs"], deck, obs_window, cache_dir)
 
