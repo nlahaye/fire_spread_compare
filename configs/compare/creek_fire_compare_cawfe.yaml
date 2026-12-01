@@ -1,0 +1,29 @@
+
+
+mergeid: 64500
+
+resolution_deg: 0.0027
+
+output_field: "flame-length"
+model_dir: "fires/creek_fire/pyretechnics-deck"
+
+percentiles: [10,20,30,40,50,60,70,80,90,99]
+
+fire_name: "creek"
+output_dir: "/Users/nlahaye/fire_spread_compare/fcomp_creek_cawfe/"
+compare_tint: "000"
+
+config_dir: "/Users/nlahaye/fire_spread_compare/configs/fperim/"
+fname: "/Users/nlahaye/feds_western_us_2020_af_postprocessed.parquet"
+
+
+cawfe_csv: "/Users/nlahaye/Downloads/flux_creek_0905_1200pdt.csv"
+is_cawfe: True
+
+fstart: 0
+fcompare: 1
+
+resolution_deg: 0.0027
+
+
+

@@ -28,7 +28,7 @@ def submit_job(
     http_resp = requests.post(
         f"{base_url}/api/submit-job",
         headers={
-            "sig-auth": "AUTH_KEY",
+            "sig-auth": "37767b7b2c234b0f8e74327f270ed50e",
             "Content-Type": "application/json",
             "Accept": "application/json",
         },

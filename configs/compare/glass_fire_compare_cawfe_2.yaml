@@ -1,0 +1,28 @@
+
+config_dir: "/Users/nlahaye/fire_spread_compare/configs/fperim/"
+
+fname: "/Users/nlahaye/feds_western_us_2020_af_postprocessed.parquet"
+
+ 
+cawfe_csv: "/Users/nlahaye/Downloads/flux_glass_2020_09281200pdt.csv" 
+#"/Users/nlahaye/Downloads/flux_glass_20200928_0000pdt.csv"
+is_cawfe: True
+
+fstart: 1
+fcompare: 2
+mergeid: 69497
+
+resolution_deg: 0.0027
+
+
+output_field: "flame-length"
+model_dir: "fires/glass/pyretechnics-deck"
+
+percentiles: [10,20,30,40,50,60,70,80,90,99]
+
+fire_name: "glass"
+output_dir: "/Users/nlahaye/fire_spread_compare/fcomp_cawfe_glass_2/"
+compare_tint: "000"
+
+
+

@@ -19,7 +19,7 @@ def check_job(api_url, job_id):
     http_resp = requests.get(
         f"{api_url}/poll/{job_id}",
         headers={
-            "sig-auth": "AUTH_KEY",
+            "sig-auth": "37767b7b2c234b0f8e74327f270ed50e",
         },
         timeout=10,
     )

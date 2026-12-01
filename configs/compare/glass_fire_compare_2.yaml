@@ -1,7 +1,7 @@
 
-config_dir: "/home/nlahaye/fire_spread_compare/configs/fperim/"
+config_dir: "/Users/nlahaye/fire_spread_compare/configs/fperim/"
 
-fname: "/home/nlahaye/Fire_Fronts/feds_western_us_2020_af_postprocessed.parquet"
+fname: "/Users/nlahaye/feds_western_us_2020_af_postprocessed.parquet"
 
 fstart: 1
 fcompare: 2
@@ -11,12 +11,12 @@ resolution_deg: 0.0027
 
 
 output_field: "flame-length"
-model_dir: "glass_2/pyretechnics-deck"
+model_dir: "fires/glass_2/pyretechnics-deck"
 
 percentiles: [10,20,30,40,50,60,70,80,90,99]
 
 fire_name: "glass_step_2"
-output_dir: "/home/nlahaye/fire_spread_compare/fcomp/"
+output_dir: "/Users/nlahaye/fire_spread_compare/fcomp_2/"
 compare_tint: "012"
 
 

@@ -1,0 +1,78 @@
+# Creek Fire (FEDS mergeid 64500), EIS / Pyretechnics run starting 2020-09-05T00:00Z.
+case_name: creek
+output_dir: /home/nlahaye/fire_spread_compare/case_reports
+
+simulation:
+  model_dir: creek_fire/pyretechnics-deck
+  submit_json: configs/spread_submit/creek_fire_submit.json   # start time, centre, span
+  hour_index_origin: 1            # <field>_<pct>_001.tif == start + 0 h
+  percentiles: [10, 20, 30, 40, 50, 60, 70, 80, 90, 99]
+  primary_percentile: 50
+  envelope_percentiles: [10, 90]
+  display_field: flame-length
+
+grid:
+  crs: auto_utm
+  resolution_m: 120
+
+observations:
+  - name: FEDS
+    type: feds_parquet
+    path: /home/nlahaye/Fire_Fronts/feds_western_us_2020_af_postprocessed.parquet
+    fire_id: 64500
+    id_column: mergeid
+    front_crs: EPSG:9311            # same convention as compare_flines.py
+    time_mode: utc                  # repo convention: FEDS t used directly as the sim epoch
+    required: true
+  - name: FEDS                      # alternative: public VEDA features API (no local parquet needed)
+    type: feds_veda
+    enabled: false
+    archive: archive
+  - name: SAFD                      # VIIRS fire-front classification (.hdr + BIL), one file per overpass
+    type: safd
+    path: /home/nlahaye/SAFD/SAFD_202009*.hdr
+    time_regex: 'SAFD_(\d{8}_\d{6})'
+    time_format: '%Y%m%d_%H%M%S'
+    time_mode: utc
+    perimeter_classes: [7, 8, 9]    # active + previous fire (+ under cloud) = burned to date
+    active_classes: [7]
+    invalid_classes: [0, 4]         # no data, cloud -> masked out of overlap metrics
+    front_mode: active_edge
+    min_component_pixels: 2
+    link: {to: FEDS, buffer_km: 3, max_dt_hours: 24}   # keep only this fire's SAFD pixels
+
+matching:
+  tolerance_hours: 1.0
+  # explicit legacy pairing (compare_creek: FEDS index 1 <-> tag 012) is possible with:
+  # FEDS entry -> match: {pairs: [{obs_index: 1, sim_tag: "012"}]}
+
+crosscheck:
+  tolerance_hours: 12               # SAFD overpass vs nearest FEDS snapshot
+  window_pad_hours: 12
+
+metrics:
+  front_tolerance_km: 1.0
+
+reference_rgb:
+  max_age_hours: 30
+  sources:
+    - name: VIIRS_SNPP
+      type: gibs
+      layer: VIIRS_SNPP_CorrectedReflectance_TrueColor
+      label: VIIRS S-NPP true color
+      cadence: daily
+    - name: VIIRS_NOAA20
+      type: gibs
+      layer: VIIRS_NOAA20_CorrectedReflectance_TrueColor
+      label: VIIRS NOAA-20 true color
+      cadence: daily
+    # - name: GOES17_RGB            # local sub-daily RGB GeoTIFFs (e.g. from SIT-FUSE / geo2grid)
+    #   type: geotiff
+    #   path: /home/nlahaye/GOES_RGB/creek/*_s*.tif
+    #   time_regex: '_s(\d{11})'
+    #   time_format: '%Y%j%H%M'
+    #   cadence: subdaily
+
+animation:
+  frame_step_hours: 1
+  fps: 2

@@ -17,7 +17,7 @@ def upload(src):
         http_resp = requests.post(
             f"{api_url}/upload",
             headers={
-                "sig-auth": "AUTH_KEY",
+                "sig-auth": "37767b7b2c234b0f8e74327f270ed50e",
             },
             files=files,
             timeout=10,

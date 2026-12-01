@@ -16,7 +16,7 @@ def download(filename):
     response = requests.get(
         f"{base_url}/api/download/{filename}",
         headers={
-            "sig-auth": "AUTH_KEY",
+            "sig-auth": "37767b7b2c234b0f8e74327f270ed50e",
         },
         stream=True,
     )

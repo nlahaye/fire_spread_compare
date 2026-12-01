@@ -1,0 +1,87 @@
+# SYNTHETIC DEMO for creek: synthetic deck + synthetic SAFD-format files, real FEDS (VEDA) and real GIBS VIIRS RGB.
+# Regenerate inputs: python tools/make_synthetic_case.py -y configs/case_report/demo/creek_synthetic_demo.yaml --deck-out demo/creek/pyretechnics-deck --safd-out demo/creek/safd --full-conus
+case_name: creek_synthetic_demo
+output_dir: demo_out
+simulation:
+  model_dir: demo/creek/pyretechnics-deck
+  submit_json: configs/spread_submit/creek_fire_submit.json
+  hour_index_origin: 1
+  percentiles:
+  - 10
+  - 20
+  - 30
+  - 40
+  - 50
+  - 60
+  - 70
+  - 80
+  - 90
+  - 99
+  primary_percentile: 50
+  envelope_percentiles:
+  - 10
+  - 90
+  display_field: flame-length
+grid:
+  crs: auto_utm
+  resolution_m: 120
+observations:
+- name: FEDS
+  type: feds_parquet
+  path: /home/nlahaye/Fire_Fronts/feds_western_us_2020_af_postprocessed.parquet
+  fire_id: 64500
+  id_column: mergeid
+  front_crs: EPSG:9311
+  time_mode: utc
+  required: false
+  enabled: false
+- name: FEDS
+  type: feds_veda
+  enabled: true
+  archive: archive
+- name: SAFD
+  type: safd
+  path: demo/creek/safd/SAFD_*.hdr
+  time_regex: SAFD_(\d{8}_\d{6})
+  time_format: '%Y%m%d_%H%M%S'
+  time_mode: utc
+  perimeter_classes:
+  - 7
+  - 8
+  - 9
+  active_classes:
+  - 7
+  invalid_classes:
+  - 0
+  - 4
+  front_mode: active_edge
+  min_component_pixels: 2
+  link:
+    to: FEDS
+    buffer_km: 3
+    max_dt_hours: 24
+  notes: SYNTHETIC SAFD-format files (tools/make_synthetic_case.py), not observations.
+matching:
+  tolerance_hours: 1.0
+crosscheck:
+  tolerance_hours: 12
+  window_pad_hours: 12
+metrics:
+  front_tolerance_km: 1.0
+reference_rgb:
+  max_age_hours: 30
+  sources:
+  - name: VIIRS_SNPP
+    type: gibs
+    layer: VIIRS_SNPP_CorrectedReflectance_TrueColor
+    label: VIIRS S-NPP true color
+    cadence: daily
+  - name: VIIRS_NOAA20
+    type: gibs
+    layer: VIIRS_NOAA20_CorrectedReflectance_TrueColor
+    label: VIIRS NOAA-20 true color
+    cadence: daily
+  cache_dir: demo_out/_cache
+animation:
+  frame_step_hours: 1
+  fps: 2
