@@ -65,6 +65,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "display_field": "flame-length",
         "toa_zero_is_unburned": "auto",  # auto | true | false
         "toa_max_valid_hours": 1.0e5,
+        "toa_units": "hours",            # hours | minutes | seconds (ELMFIRE native TOA is seconds)
+        "toa_offset_hours": 0.0,
+        "field_map": {},                 # rename model-specific field names, e.g. {flin: fireline-intensity}
+        "name": "Pyretechnics",
         "file_regex": r"^(?P<field>.+?)_(?P<pct>\d+)_(?P<tag>\d{3})\.tif$",
         "toa_regex": r"^time-of-arrival_(?P<pct>\d+)(?:_(?P<tag>\d{3}))?\.tif$",
     },
@@ -77,6 +81,14 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "min_size_km": 8.0,
     },
     "observations": [],
+    "models": [],                        # extra models for intercomparison (ELMFIRE, CAWFE, ...)
+    "intercomparison": {
+        "enabled": True,
+        "time_tolerance_hours": 0.5,     # model outputs closer than this are treated as simultaneous
+        "pairing": "same_percentile",    # same_percentile | primary_only
+        "fields": ["flame-length", "spread-rate"],
+        "animation": True,
+    },
     "matching": {
         "tolerance_hours": 1.0,
         "include_outside_window": False,
@@ -288,6 +300,7 @@ def discover_sim_deck(sim_cfg: dict) -> SimDeck:
         if not m:
             continue
         fld, pct, tag = m.group("field"), int(m.group("pct")), m.group("tag")
+        fld = (sim_cfg.get("field_map") or {}).get(fld, fld)
         if fld == TOA_FIELD or (wanted and fld not in wanted):
             continue
         if pct_filter is not None and pct not in pct_filter:
@@ -295,7 +308,7 @@ def discover_sim_deck(sim_cfg: dict) -> SimDeck:
         deck.hourly.setdefault(fld, {}).setdefault(pct, {})[tag] = Path(fp)
 
     if not deck.toa and not deck.hourly:
-        raise FileNotFoundError(f"No Pyretechnics rasters found under {model_dir}")
+        raise FileNotFoundError(f"No simulation rasters found under {model_dir}")
     LOG.info("Simulation deck: fields=%s pcts=%s tags=%s toa=%s",
              deck.fields, deck.percentiles, deck.tags[:3] + (["..."] if len(deck.tags) > 3 else []),
              sorted(deck.toa))
@@ -469,9 +482,15 @@ def toa_cleaner(sim_cfg: dict):
     zero_mode = sim_cfg.get("toa_zero_is_unburned", "auto")
     max_valid = float(sim_cfg.get("toa_max_valid_hours", 1e5))
 
+    scale = {"hours": 1.0, "h": 1.0, "minutes": 1 / 60.0, "min": 1 / 60.0, "seconds": 1 / 3600.0, "s": 1 / 3600.0,
+             "days": 24.0}[str(sim_cfg.get("toa_units", "hours")).lower()]
+    offset = float(sim_cfg.get("toa_offset_hours", 0.0))
+
     def _clean(a: np.ndarray) -> np.ndarray:
         a = a.copy()
-        bad = ~np.isfinite(a) | (a < 0) | (a >= max_valid)
+        raw_bad = ~np.isfinite(a) | (a < 0)
+        a = a * scale + offset
+        bad = raw_bad | (a >= max_valid)
         zero_unburned = zero_mode is True or str(zero_mode).lower() == "true"
         if str(zero_mode).lower() == "auto":
             finite = np.isfinite(a) & ~bad
@@ -1122,6 +1141,11 @@ def load_observations(cfg: dict, dst_crs, deck: SimDeck, window, cache_dir: Path
             if ocfg.get("required", False):
                 raise
             LOG.warning("Observation source %s skipped: %s", ocfg["name"], exc)
+            continue
+        if not snaps:
+            if ocfg.get("required", False):
+                raise ValueError(f"Observation source {ocfg['name']} is required but no data was found")
+            LOG.warning("Observation source %s skipped: no files/snapshots found (%s)", ocfg["name"], ocfg.get("path", ""))
             continue
         style = dict(DEFAULT_STYLES.get(ocfg["name"].upper(), {}))
         if not style:

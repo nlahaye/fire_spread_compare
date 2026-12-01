@@ -76,3 +76,30 @@ reference_rgb:
 animation:
   frame_step_hours: 1
   fps: 2
+
+# Other spread models for the intercomparison (Pyretechnics = the simulation block above).
+# Set enabled: true and point at the outputs; disabled or missing models are skipped with a warning.
+models:
+- name: ELMFIRE
+  type: deck                       # EIS-style deck: <field>/<field>_<pct>_<tag>.tif + time-of-arrival_<pct>.tif
+  enabled: false
+  model_dir: glass_2/elmfire-deck
+  submit_json: configs/spread_submit/glass_fire_submit_2.json
+  hour_index_origin: 1
+  toa_units: seconds               # ELMFIRE native TOA; use hours if the EIS export is already converted
+  field_map: {}                    # e.g. {flin: fireline-intensity, vs: spread-rate}
+- name: CAWFE
+  type: points_csv                 # same CSV used by compare_flines.py (cawfe_csv)
+  enabled: false
+  path: glass_2/cawfe/glass_2_cawfe.csv
+  lon_column: LON
+  lat_column: LAT
+  # time_column: HOUR              # optional; otherwise valid_time_utc or valid_hours
+  # time_units: hours_since_start  # datetime | hours_since_start | minutes_since_start | seconds_since_start
+  valid_hours: 12                  # single-time CSV: hours after the Pyretechnics start
+  cumulative: true
+intercomparison:
+  enabled: true
+  time_tolerance_hours: 0.5
+  pairing: same_percentile         # same_percentile | primary_only
+  fields: [flame-length, spread-rate]

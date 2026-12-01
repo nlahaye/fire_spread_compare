@@ -2,7 +2,7 @@
 
 ## Case reports (animation, tables, summaries)
 
-`case_report.py` builds an animation, figures, CSV/Markdown tables and a paste-ready `summary.md` for one simulation case. It compares the simulation with FEDS and SAFD (VIIRS) fire fronts over reference RGB imagery and also checks SAFD against FEDS.
+`case_report.py` builds an animation, figures, CSV/Markdown tables and a paste-ready `summary.md` for one simulation case. It compares the simulation with FEDS and SAFD (VIIRS) fire fronts over reference RGB imagery and also checks SAFD against FEDS. With a `models:` block, it also intercompares Pyretechnics, ELMFIRE and CAWFE against the observations and against each other.
 
 ```bash
 pip install -r requirements_case_report.txt

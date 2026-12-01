@@ -49,6 +49,8 @@ from case_report_metrics import (
     summarize_case, summary_row,
 )
 from case_report_viz import make_animation, matchup_figures, summary_plots
+from case_report_models import build_models, prepare_models
+from case_report_intercomp import intercomparison_row, run_intercomparison
 
 LOG = logging.getLogger("case_report")
 
@@ -98,6 +100,12 @@ def write_summary_md(path: Path, summ: dict, match: pd.DataFrame, hourly: pd.Dat
          f"Grid {summ['grid']['crs']} at {summ['grid']['pixel_m']} m.", "",
          "## Key findings", ""]
     L += [f"- {x}" for x in summ["findings"]] + [""]
+    if summ.get("intercomparison"):
+        isumm = summ["intercomparison"]
+        L += ["## Model intercomparison", "",
+              "Models: " + ", ".join(m["name"] for m in isumm["models"]) +
+              ". Full tables, figures and animation: `intercomparison/summary_intercomparison.md`.", ""]
+        L += [f"- {x}" for x in isumm["findings"]] + [""]
     L += ["## Observation sources", ""]
     for name, o in summ["observations"].items():
         L.append(f"- {name} ({o['type']}): {o['n_snapshots']} snapshots, {o['n_in_window']} inside the window."
@@ -165,7 +173,15 @@ def run_case(conf_path: str, overrides: dict | None = None) -> Path:
     fp = sim_footprint_lonlat(deck, cfg["simulation"]) or sim_span_lonlat(deck)
     if cfg["grid"].get("crs", "auto_utm") == "auto_utm":
         cfg["grid"]["crs"] = utm_crs_for(0.5 * (fp[0] + fp[2]), 0.5 * (fp[1] + fp[3]))
-    sources = load_observations(cfg, cfg["grid"]["crs"], deck, window, cache_dir)
+    specs = prepare_models(cfg)
+    obs_window = window
+    if specs:
+        mt = [deck.start_time + pd.Timedelta(hours=h) for h in hours]
+        for sp in specs:
+            if sp["type"] == "deck":
+                mt += [sp["deck"].start_time + pd.Timedelta(hours=h) for h in sp["deck"].hours_axis()]
+        obs_window = (min(mt), max(mt))
+    sources = load_observations(cfg, cfg["grid"]["crs"], deck, obs_window, cache_dir)
 
     tol = float(cfg["matching"]["tolerance_hours"])
     obs_b = []
@@ -175,6 +191,7 @@ def run_case(conf_path: str, overrides: dict | None = None) -> Path:
         if geoms:
             from shapely.ops import unary_union
             obs_b.append(transform_bounds(cfg["grid"]["crs"], "EPSG:4326", *unary_union(geoms).bounds))
+    obs_b += [sp["footprint"] for sp in specs if sp.get("footprint")]
     obs_bounds = None
     if obs_b:
         a = np.array(obs_b)
@@ -208,7 +225,7 @@ def run_case(conf_path: str, overrides: dict | None = None) -> Path:
     rgb_frames = []
     if cfg["reference_rgb"].get("enabled", True):
         LOG.info("Loading reference RGB")
-        rgb_frames = load_reference_rgb(cfg["reference_rgb"], grid, window, cache_dir)
+        rgb_frames = load_reference_rgb(cfg["reference_rgb"], grid, obs_window, cache_dir)
     summ["reference_rgb"] = sorted({f.label for f in rgb_frames})
 
     LOG.info("Rendering figures")
@@ -222,6 +239,16 @@ def run_case(conf_path: str, overrides: dict | None = None) -> Path:
             if k in anim:
                 artifacts[f"animation_{k}"] = anim[k]
         artifacts["animation_frames"] = anim["frames"]
+    icfg = cfg["intercomparison"]
+    if specs and icfg.get("enabled", True):
+        models = build_models(cfg, deck, grid, specs)
+        if len(models) > 1:
+            LOG.info("Running model intercomparison: %s", ", ".join(m.name for m in models))
+            isumm = run_intercomparison(out_dir, models, sources, grid, rgb_frames, obs_tab, cfg)
+            summ["intercomparison"] = isumm
+            artifacts["intercomparison"] = isumm["artifacts"]["dir"]
+            row = pd.DataFrame([{**summary_row(summ), **intercomparison_row(isumm)}])
+            _write_table(row, tdir, "case_summary_row")
     summ["artifacts"] = artifacts
     summ["runtime_s"] = round(time.time() - t_start, 1)
 
@@ -261,6 +288,17 @@ def aggregate(inputs: list[str], output: str):
         tab = ev.groupby(["case_name", "source", "percentile"])[cols].mean().reset_index()
         tab.to_csv(out / "cases_skill_by_percentile.csv", index=False)
         (out / "cases_skill_by_percentile.md").write_text(df_to_markdown(tab))
+    sk = []
+    for d in inputs:
+        p = Path(d) / "intercomparison" / "tables" / "model_skill.csv"
+        if p.exists():
+            t = pd.read_csv(p)
+            t.insert(0, "case_name", Path(d).name)
+            sk.append(t)
+    if sk:
+        sk = pd.concat(sk, ignore_index=True)
+        sk.to_csv(out / "cases_model_skill.csv", index=False)
+        (out / "cases_model_skill.md").write_text(df_to_markdown(sk))
     LOG.info("Aggregated %d case(s) -> %s", len(rows), out)
 
 
